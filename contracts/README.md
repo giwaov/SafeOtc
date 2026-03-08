@@ -1,204 +1,113 @@
-# ArcRWA Marketplace
+# SafeOTC Contracts
 
-A decentralized marketplace for tokenized Real World Assets (RWAs) built on [Arc Network](https://arc.network) Testnet.
+Smart contracts for SafeOTC - a trustless P2P OTC trading platform with escrow protection.
 
-**Author**: @0xGiwax
+**Network**: Base Mainnet  
+**Contract**: [0x954FB9D4d3D0010a3b986b141c93453A8c6542cd](https://basescan.org/address/0x954FB9D4d3D0010a3b986b141c93453A8c6542cd)
 
 ## Overview
 
-ArcRWA Marketplace enables:
-- **Tokenization**: Mint ERC721 tokens representing real-world assets (real estate, art, commodities, invoices)
-- **Trading**: Fixed-price sales and English auctions with USDC payments
-- **Royalties**: Creator royalties on secondary sales (EIP-2981 compatible)
-- **Verification**: Optional asset verification by authorized verifiers
-
-## Why Arc Network?
-
-- **USDC as Gas**: Stable, predictable transaction costs
-- **Sub-second Finality**: Near-instant settlement
-- **Institutional Focus**: Compliance-friendly design (Circle, Visa, BlackRock partnerships)
-- **EVM Compatible**: Standard Solidity tooling works out-of-the-box
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      ArcRWA Marketplace                      │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│  ┌─────────────┐   ┌─────────────┐   ┌──────────────────┐   │
-│  │ RWAFactory  │──▶│  RWAToken   │◀──│   Marketplace    │   │
-│  │             │   │  (ERC721)   │   │                  │   │
-│  │ - Create    │   │             │   │ - Fixed Price    │   │
-│  │   collections│  │ - Metadata  │   │ - Auctions       │   │
-│  │ - Mint      │   │ - Verify    │   │ - Settlements    │   │
-│  │   assets    │   │             │   │                  │   │
-│  └─────────────┘   └─────────────┘   └────────┬─────────┘   │
-│                                               │              │
-│                    ┌──────────────────────────▼──────────┐  │
-│                    │         RoyaltyRegistry             │  │
-│                    │                                     │  │
-│                    │  - Per-token royalties              │  │
-│                    │  - Collection defaults              │  │
-│                    │  - EIP-2981 support                 │  │
-│                    └─────────────────────────────────────┘  │
-│                                                              │
-└─────────────────────────────────────────────────────────────┘
-```
+The Escrow contract provides:
+- **Trustless Trades**: Funds locked until buyer confirms delivery
+- **Dispute Resolution**: 7-day automatic refund window for disputes
+- **No Admin Keys**: Fully decentralized, non-upgradeable
 
 ## Quick Start
 
 ### Prerequisites
 
-1. **Install Foundry**
-   ```bash
-   curl -L https://foundry.paradigm.xyz | bash
-   foundryup
-   ```
-
-2. **Get Testnet USDC**
-   - Visit [Circle Faucet](https://faucet.circle.com/)
-   - Select "Arc Testnet"
-   - Enter your wallet address
-
-### Setup
-
 ```bash
-cd arc-project
-
-# Install OpenZeppelin dependencies
-forge install OpenZeppelin/openzeppelin-contracts --no-commit
-
-# Copy environment file
-cp .env.example .env
-# Edit .env with your private key
+# Install Foundry
+curl -L https://foundry.paradigm.xyz | bash
+foundryup
 ```
 
 ### Build & Test
 
 ```bash
-# Build contracts
+# Install dependencies
+forge install
+
+# Build
 forge build
 
 # Run tests
 forge test
 
-# Run tests with gas reporting
+# Run tests with gas report
 forge test --gas-report
-
-# Run specific test with verbosity
-forge test --match-test test_BuyNow -vvvv
 ```
 
 ### Deploy
 
 ```bash
-source .env
-
-# Deploy all contracts
-forge script script/DeployArcRWA.s.sol:DeployArcRWA \
-  --rpc-url $ARC_TESTNET_RPC_URL \
+# Deploy to Base Mainnet
+forge script script/DeploySafeOTC.s.sol:DeploySafeOTC \
+  --rpc-url https://mainnet.base.org \
   --private-key $PRIVATE_KEY \
   --broadcast
 
-# Create a collection
-COLLECTION_NAME="My RWA Collection" \
-COLLECTION_SYMBOL="MRWA" \
-forge script script/DeployArcRWA.s.sol:CreateCollection \
-  --rpc-url $ARC_TESTNET_RPC_URL \
+# Deploy to Base Sepolia (testnet)
+forge script script/DeploySafeOTC.s.sol:DeploySafeOTC \
+  --rpc-url https://sepolia.base.org \
   --private-key $PRIVATE_KEY \
   --broadcast
 ```
 
-## Contracts
+## Contract Functions
 
-| Contract | Description |
+| Function | Description |
 |----------|-------------|
-| `RWAFactory` | Factory for creating collections and minting RWA tokens |
-| `RWAToken` | ERC721 token with asset metadata and verification |
-| `Marketplace` | Trading engine (fixed price + auctions) |
-| `RoyaltyRegistry` | Creator royalty management |
+| `createTrade(title, description, price)` | Create a new trade listing |
+| `fundTrade(tradeId)` | Fund a trade as buyer (payable) |
+| `confirmDelivery(tradeId)` | Buyer confirms, releases funds to seller |
+| `dispute(tradeId)` | Open a dispute (starts 7-day timer) |
+| `claimRefund(tradeId)` | Claim refund after dispute period |
+| `cancelTrade(tradeId)` | Seller cancels unfunded trade |
 
-## Network Configuration
+## Trade Flow
 
-| Property | Value |
-|----------|-------|
-| Network | Arc Testnet |
-| RPC URL | `https://rpc.testnet.arc.network` |
-| Chain ID | `5042002` |
-| Currency | USDC |
-| Explorer | [testnet.arcscan.app](https://testnet.arcscan.app) |
-| Faucet | [faucet.circle.com](https://faucet.circle.com) |
-
-## Interacting with Contracts
-
-```bash
-# Read collection count
-cast call $RWA_FACTORY "totalCollections()(uint256)" --rpc-url $ARC_TESTNET_RPC_URL
-
-# Get asset metadata
-cast call $COLLECTION "getAssetMetadata(uint256)" 0 --rpc-url $ARC_TESTNET_RPC_URL
-
-# Create a listing (requires approval first)
-cast send $MARKETPLACE "createListing(address,uint256,uint256,uint256,uint8,uint256)" \
-  $COLLECTION 0 100000000000000000000 0 0 0 \
-  --rpc-url $ARC_TESTNET_RPC_URL \
-  --private-key $PRIVATE_KEY
-
-# Buy a listing
-cast send $MARKETPLACE "buyNow(uint256)" 1 \
-  --value 100000000000000000000 \
-  --rpc-url $ARC_TESTNET_RPC_URL \
-  --private-key $PRIVATE_KEY
+```
+SELLER creates trade → BUYER funds escrow → SELLER delivers → BUYER confirms → SELLER paid
+                                                    │
+                                                    ▼
+                                          DISPUTE (7 days) → AUTO-REFUND
 ```
 
 ## Project Structure
 
 ```
-arc-project/
+contracts/
 ├── src/
-│   ├── interfaces/
-│   │   ├── IRWA.sol
-│   │   ├── IMarketplace.sol
-│   │   └── IRoyaltyRegistry.sol
-│   ├── tokens/
-│   │   └── RWAToken.sol
-│   ├── RWAFactory.sol
-│   ├── Marketplace.sol
-│   └── RoyaltyRegistry.sol
+│   ├── Escrow.sol              # Main escrow contract
+│   └── interfaces/
+│       └── IEscrow.sol         # Interface
 ├── test/
-│   ├── RWAFactory.t.sol
-│   ├── Marketplace.t.sol
-│   └── RoyaltyRegistry.t.sol
+│   └── Escrow.t.sol            # Tests
 ├── script/
-│   └── DeployArcRWA.s.sol
-├── foundry.toml
-├── .env.example
-└── README.md
+│   └── DeploySafeOTC.s.sol     # Deploy script
+└── foundry.toml
 ```
 
-## Roadmap
+## Interacting with Contract
 
-- [x] **Phase 1**: Core smart contracts (Factory, Token, Marketplace, Royalties)
-- [ ] **Phase 2**: Frontend integration (Next.js + Tailwind)
-- [ ] **Phase 3**: TheGraph subgraph for indexing
-- [ ] **Phase 4**: Open-source release & bug bounties
+```bash
+# Create a trade (via cast)
+cast send $ESCROW "createTrade(string,string,uint256)" \
+  "100 USDC" "Selling 100 USDC for ETH" 1000000000000000000 \
+  --rpc-url https://mainnet.base.org \
+  --private-key $PRIVATE_KEY
 
-## Contributing
+# Fund a trade
+cast send $ESCROW "fundTrade(uint256)" 1 \
+  --value 1000000000000000000 \
+  --rpc-url https://mainnet.base.org \
+  --private-key $PRIVATE_KEY
 
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Submit a PR
-
-## Resources
-
-- [Arc Documentation](https://docs.arc.network)
-- [Arc Explorer](https://testnet.arcscan.app)
-- [Circle Faucet](https://faucet.circle.com)
-- [Discord](https://discord.com/invite/buildonarc)
-- [Foundry Book](https://book.getfoundry.sh/)
+# Get trade details
+cast call $ESCROW "getTrade(uint256)(tuple)" 1 \
+  --rpc-url https://mainnet.base.org
+```
 
 ## License
 
